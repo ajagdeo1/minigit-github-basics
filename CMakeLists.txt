@@ -54,4 +54,7 @@ if(BUILD_TESTING)
 
     add_test(NAME minigit_unknown_command COMMAND minigit frobnicate)
     set_tests_properties(minigit_unknown_command PROPERTIES WILL_FAIL TRUE)
+
+    # Pass the compilied minigit executable path to the test
+    add_test(NAME minigit_init_integration_tests COMMAND ${CMAKE_COMMAND} "-DMINIGIT_EXECUTABLE=$<TARGET_FILE:minigit>" "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/minigit-init-integration" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/MiniGitInitIntegration.cmake")
 endif()
