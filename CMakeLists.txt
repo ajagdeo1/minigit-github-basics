@@ -14,6 +14,7 @@ src/SafeRelativeFile.cpp
 src/FileSystem.cpp
 src/CommandLineApp.cpp
 src/MiniGitRepository.cpp
+src/IndexTable.cpp
 )
 
 add_executable(minigit src/Main.cpp)
@@ -57,4 +58,8 @@ if(BUILD_TESTING)
 
     # Pass the compilied minigit executable path to the test
     add_test(NAME minigit_init_integration_tests COMMAND ${CMAKE_COMMAND} "-DMINIGIT_EXECUTABLE=$<TARGET_FILE:minigit>" "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/minigit-init-integration" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/MiniGitInitIntegration.cmake")
+
+    add_executable(index_table_tests tests/IndexTableTests.cpp)
+    target_link_libraries(index_table_tests PRIVATE minigit_paths)
+    add_test(NAME index_table_tests COMMAND index_table_tests)
 endif()
