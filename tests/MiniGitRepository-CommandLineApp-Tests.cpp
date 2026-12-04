@@ -1,6 +1,8 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <sstream>
+#include <fstream>
 #include "MiniGitRepository.hpp"
 #include "CommandLineApp.hpp"
 
@@ -32,6 +34,43 @@ static bool CommandLineAppLeavesFolderEmpty(){
     fs::remove_all(temp);
     return check;
 }
+static bool MissingFilenameReturnsError() {
+    fs::path temp = TempFolder("MissingFilename");
+    minigit::CommandLineApp app(temp);
+    std::ostringstream err;
+    int result = app.run({"add"}, std::cout, err);
+    fs::remove_all(temp);
+    return result == 1 && err.str().find("Error:") != std::string::npos;
+}
+static bool InvalidCommandTest() {
+    fs::path temp = TempFolder("InvalidCommand");
+    minigit::CommandLineApp app(temp);
+    std::ostringstream err;
+    int result = app.run({"test"}, std::cout, err);
+    fs::remove_all(temp);
+    return result == 1 && err.str().find("Error:") != std::string::npos;
+}
+static bool AddCommandTest() {
+    fs::path temp = TempFolder("AddCommand");
+    minigit::MiniGitRepository repo(temp);
+    repo.initialize();
+    std::ofstream file(temp / "a.txt");
+    file << "Hello";
+    file.close();
+    minigit::CommandLineApp app(temp);
+    std::ostringstream err;
+    int result = app.run({"add", "a.txt"}, std::cout, err);
+    fs::remove_all(temp);
+    return result == 0;
+}
+static bool InitCommandTest() {
+    fs::path temp = TempFolder("InitCommand");
+    minigit::CommandLineApp app(temp);
+    int result = app.run({"init"}, std::cout, std::cerr);
+    bool check = result == 0 && fs::exists(temp / ".minigit");
+    fs::remove_all(temp);
+    return check;
+}
 
 int main() {
     int failures = 0;
@@ -42,6 +81,22 @@ int main() {
     if(!CommandLineAppLeavesFolderEmpty()){
         std::cerr << "Failure: CommandLineApp leaves folder non-empty\n";
         failures++;
+    }
+    if (!MissingFilenameReturnsError()) {
+    std::cerr << "Failure: Missing filename\n";
+    failures++;
+    }
+    if (!InvalidCommandTest()) {
+    std::cerr << "Failure: Invalid command\n";
+    failures++;
+    }
+    if (!AddCommandTest()) {
+    std::cerr << "Failure: Add command\n";
+    failures++;
+    }
+    if (!InitCommandTest()) {
+    std::cerr << "Failure: Init command\n";
+    failures++;
     }
     return failures == 0 ? 0 : 1;
 }
