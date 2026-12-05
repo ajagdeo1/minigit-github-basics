@@ -65,4 +65,7 @@ if(BUILD_TESTING)
     add_executable(add_file_tests tests/AddFileTests.cpp)
     target_link_libraries(add_file_tests PRIVATE minigit_paths)
     add_test(NAME add_file_tests COMMAND add_file_tests)
+
+    add_test(NAME minigit_add_integration_tests COMMAND ${CMAKE_COMMAND} "-DMINIGIT_EXECUTABLE=$<TARGET_FILE:minigit>" "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/minigit-add-integration" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/MiniGitAddIntegration.cmake"
+)
 endif()
