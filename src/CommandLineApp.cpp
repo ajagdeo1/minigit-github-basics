@@ -27,7 +27,7 @@ namespace minigit {
         return 1;
         }
         catch (const std::exception& e) {
-        err << e.what() << '\n';
+        err << "Error: " << e.what() << '\n';
         return 1;
         }
     }
