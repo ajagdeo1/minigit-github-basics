@@ -66,6 +66,8 @@ if(BUILD_TESTING)
     target_link_libraries(add_file_tests PRIVATE minigit_paths)
     add_test(NAME add_file_tests COMMAND add_file_tests)
 
-    add_test(NAME minigit_add_integration_tests COMMAND ${CMAKE_COMMAND} "-DMINIGIT_EXECUTABLE=$<TARGET_FILE:minigit>" "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/minigit-add-integration" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/MiniGitAddIntegration.cmake"
-)
-endif()
+    add_test(NAME minigit_add_integration_tests COMMAND ${CMAKE_COMMAND} "-DMINIGIT_EXECUTABLE=$<TARGET_FILE:minigit>" "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/minigit-add-integration" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/MiniGitAddIntegration.cmake")    
+    add_executable(commit_metadata_tests tests/CommitMetadataTests.cpp)
+    target_link_libraries(commit_metadata_tests PRIVATE minigit_paths)
+    add_test(NAME commit_metadata_tests COMMAND commit_metadata_tests)
+    endif()
