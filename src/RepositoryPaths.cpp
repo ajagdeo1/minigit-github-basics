@@ -23,6 +23,15 @@ namespace minigit {
         return metadataRoot_ / "index.txt";
     }
 
+    
+    std::filesystem::path RepositoryPaths::nextIdFile() const {
+        return metadataRoot_ / "NEXT_ID";
+    }
+
+    std::filesystem::path RepositoryPaths::commitMetadataFile(const std::string& id) const {
+        return commitDirectory(id) / "metadata.txt";
+    }
+
     std::filesystem::path RepositoryPaths::commitDirectory(const std::string& id) const {
         return metadataRoot_ / "commits" / id;
     }

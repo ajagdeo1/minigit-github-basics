@@ -20,6 +20,8 @@ namespace minigit{
             //Issue 6 of Lab
             std::filesystem::path headFile() const;
             std::filesystem::path indexFile() const;
+            std::filesystem::path nextIdFile() const;
+            std::filesystem::path commitMetadataFile(const std::string& id) const;
 
         private:
             std::filesystem::path projectRoot_;
