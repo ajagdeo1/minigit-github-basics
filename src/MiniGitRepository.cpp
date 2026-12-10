@@ -25,6 +25,21 @@ namespace minigit {
             }
             return true;
         }
+            
+        
+        void checkMetadata(const std::string& id, const CommitMetadata& metadata) {
+            if (trimEnd(metadata.time).empty() || metadata.time.find('\n') != std::string::npos) {
+                throw std::runtime_error("damaged metadata for commit " + id + ": invalid time");
+            }
+            if (!metadata.parent) {
+                return;
+            }
+           
+            if (!isCommitNumber(id) || !isCommitNumber(*metadata.parent)
+                || std::stoi(*metadata.parent) >= std::stoi(id)) {
+                throw std::runtime_error("damaged metadata for commit " + id + ": invalid parent");
+            }
+        }
     }
 
     MiniGitRepository::MiniGitRepository(const std::filesystem::path& projectRoot): PathTests_(projectRoot), FileTests_(), index_(PathTests_, FileTests_) {
@@ -137,6 +152,7 @@ namespace minigit {
     // M4-1: metadata.txt holds the parent on line 1 (empty for the first commit),
     // the time on line 2, and the message exactly as given from line 3 on.
     void MiniGitRepository::writeCommitMetadata(const std::string& id, const CommitMetadata& metadata) const {
+        checkMetadata(id, metadata);
         FileTests_.addDirectories(PathTests_.commitDirectory(id));
         const std::string text = metadata.parent.value_or("") + "\n" + metadata.time + "\n" + metadata.message;
         FileTests_.writeBytes(PathTests_.commitMetadataFile(id), text);
@@ -160,6 +176,7 @@ namespace minigit {
         }
         metadata.time = trimEnd(bytes->substr(firstEnd + 1, secondEnd - firstEnd - 1));
         metadata.message = bytes->substr(secondEnd + 1);
+        checkMetadata(id, metadata);
         return metadata;
     }
 }

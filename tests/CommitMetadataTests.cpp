@@ -120,6 +120,32 @@ int main() {
     makeFile(metadata / "commits" / "2" / "metadata.txt", "1");
     check(throws([&] { repository.readCommit("2"); }), "malformed commit metadata throws");
 
+        // Malformed fields: the lines are there but a value is not valid.
+    const fs::path commitTwo = metadata / "commits" / "2" / "metadata.txt";
+    makeFile(commitTwo, "1\n\nmessage");
+    check(throws([&] { repository.readCommit("2"); }), "an empty time throws");
+    makeFile(commitTwo, "1\n   \nmessage");
+    check(throws([&] { repository.readCommit("2"); }), "a time of only spaces throws");
+    for (const std::string parent : {"abc", "0", "-1", "01", "1x", "../1"}) {
+        makeFile(commitTwo, parent + "\n2026-12-08 18:05:00\nmessage");
+        check(throws([&] { repository.readCommit("2"); }), "invalid parent \"" + parent + "\" throws");
+    }
+    makeFile(commitTwo, "2\n2026-12-08 18:05:00\nmessage");
+    check(throws([&] { repository.readCommit("2"); }), "a commit that is its own parent throws");
+    makeFile(commitTwo, "3\n2026-12-08 18:05:00\nmessage");
+    check(throws([&] { repository.readCommit("2"); }), "a parent newer than the commit throws");
+
+    // Writing checks the same fields and saves nothing when one is not valid.
+    minigit::CommitMetadata invalid;
+    invalid.message = "no time";
+    check(throws([&] { repository.writeCommitMetadata("3", invalid); }), "writing an empty time throws");
+    invalid.time = "2026-12-08\n18:10:00";
+    check(throws([&] { repository.writeCommitMetadata("3", invalid); }), "writing a time with a line break throws");
+    invalid.time = "2026-12-08 18:10:00";
+    invalid.parent = std::string("abc");
+    check(throws([&] { repository.writeCommitMetadata("3", invalid); }), "writing an invalid parent throws");
+    check(!fs::exists(metadata / "commits" / "3"), "nothing is saved when the metadata is not valid");
+    
     std::error_code cleanupError;
     fs::remove_all(root, cleanupError);
 
