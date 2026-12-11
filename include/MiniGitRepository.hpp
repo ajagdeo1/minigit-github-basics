@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <ostream>
 
 #include "FileSystem.hpp"
 #include "IndexTable.hpp"
@@ -28,6 +29,8 @@ public:
     void advanceCommitId() const;
     void writeCommitMetadata(const std::string& id, const CommitMetadata& metadata) const;
     CommitMetadata readCommit(const std::string& id) const;  
+
+    void log(std::ostream& out) const;
 
 private:
     RepositoryPaths PathTests_;

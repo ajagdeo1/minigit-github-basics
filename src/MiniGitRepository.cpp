@@ -179,4 +179,31 @@ namespace minigit {
         checkMetadata(id, metadata);
         return metadata;
     }
+
+    //M4-3 log implimentation
+    void MiniGitRepository::log(std::ostream& out) const {
+        requireRepository();
+
+        std::optional<std::string> head = readHead();
+        if(!head){
+            out << "No commits yet\n";
+            return;
+        }
+        bool first = true;
+        while (head) {
+            const CommitMetadata commit = readCommit(*head);
+
+            if (!first) {
+                out << "\n";
+            }
+            out << "commit " << *head << "\n"
+                << "Date: " << commit.time << "\n"
+                << "\n"
+                << "    " << commit.message << "\n";
+            first = false;
+
+            head = commit.parent;
+        }
+
+}
 }
