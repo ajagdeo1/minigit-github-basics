@@ -70,4 +70,8 @@ if(BUILD_TESTING)
     add_executable(commit_metadata_tests tests/CommitMetadataTests.cpp)
     target_link_libraries(commit_metadata_tests PRIVATE minigit_paths)
     add_test(NAME commit_metadata_tests COMMAND commit_metadata_tests)
+
+    add_executable(log_tests tests/LogTests.cpp)
+    target_link_libraries(log_tests PRIVATE minigit_paths)
+    add_test(NAME log_tests COMMAND log_tests)
     endif()
