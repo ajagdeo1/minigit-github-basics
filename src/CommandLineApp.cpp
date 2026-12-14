@@ -22,7 +22,18 @@ namespace minigit {
             repository.addFile(arguments[1]);
             return 0;
         }
+        if (!arguments.empty() && arguments[0] == "commit") {
+        if (arguments.size() == 3 && arguments[1] == "-m" &&
+            !arguments[2].empty()) {
+            repository.commit(arguments[2]);
+            return 0;
+        }
+        }
 
+        if (arguments.size() == 1 && arguments[0] == "log") {
+            repository.log(out);
+            return 0;
+        }
         err << "Error: invalid command\n";
         return 1;
         }
