@@ -71,6 +71,34 @@ static bool InitCommandTest() {
     fs::remove_all(temp);
     return check;
 }
+static bool CommitCommandTest() {
+    fs::path temp = TempFolder("Commit");
+    minigit::CommandLineApp app(temp);
+    app.run({"init"}, std::cout, std::cerr);
+    std::ofstream file(temp / "a.txt");
+    file << "Testfile";
+    file.close();
+    app.run({"add", "a.txt"}, std::cout, std::cerr);
+    int result = app.run({"commit", "-m", "First commit"}, std::cout, std::cerr);
+    std::ostringstream out;
+    app.run({"log"}, out, std::cerr);
+    
+    bool check = result == 0 &&
+             out.str().find("First commit") != std::string::npos;
+    fs::remove_all(temp);
+    return check;
+}
+static bool LogCommandTest() {
+    fs::path temp = TempFolder("Log");
+    minigit::CommandLineApp app(temp);
+    app.run({"init"}, std::cout, std::cerr);
+    std::ostringstream out;
+    int result = app.run({"log"}, out, std::cerr);
+
+    bool check = result == 0 && out.str() == "No commits yet\n";
+    fs::remove_all(temp);
+    return check;
+}
 
 int main() {
     int failures = 0;
@@ -96,6 +124,14 @@ int main() {
     }
     if (!InitCommandTest()) {
     std::cerr << "Failure: Init command\n";
+    failures++;
+    }
+    if (!CommitCommandTest()) {
+    std::cerr << "Failure: Commit command\n";
+    failures++;
+    }
+    if (!LogCommandTest()) {
+    std::cerr << "Failure: Log command\n";
     failures++;
     }
     return failures == 0 ? 0 : 1;
