@@ -3,6 +3,11 @@
 #include <string>
 #include <stdexcept>
 #include <system_error>
+#include <utility>
+#include <vector>
+#include <chrono>
+#include <exception>
+#include <iostream>
 
 namespace minigit {
         namespace {
@@ -11,6 +16,13 @@ namespace minigit {
                 text.pop_back();
             }
             return text;
+        }
+        
+        std::string currentTimestamp(){
+            const auto now = std::chrono::system_clock::now();
+            const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count();
+
+            return std::to_string(seconds);
         }
 
         
@@ -204,6 +216,200 @@ namespace minigit {
 
             head = commit.parent;
         }
+    }
 
-}
+    // M4-2 Commit Creation
+    
+    void MiniGitRepository::commit(const std::string& message, const std::function<void()>& afterHeadWrite){
+        requireRepository();
+
+        if(message.empty()){
+            throw std::runtime_error("commit message cannot be empty");
+        }
+
+        const std::vector<std::string> entries = index_.read();
+
+        if(entries.empty()){
+            throw std::runtime_error("nothing is staged");
+        }
+
+        const std::optional<std::string> parent = readHead();
+        const std::string id = nextCommitId();
+
+        // The current ID must leave room for a valid next ID.
+        if (!isCommitNumber(id) || id == "999999999") {
+            throw std::runtime_error("commit ID limit reached");
+        }
+
+        if (parent) {
+            if (!isCommitNumber(*parent) || std::stoi(*parent) >= std::stoi(id)){
+                throw std::runtime_error("damaged repository: invalid parent or next commit ID");
+            }
+            // Verify that HEAD points to readable commit metadata.
+            readCommit(*parent);
+        }
+
+        const std::filesystem::path commitDir = PathTests_.commitDirectory(id);
+
+        if(std::filesystem::exists(commitDir)){
+            throw std::runtime_error("commit ID already exists: " + id);
+        }
+
+        // Validate and read every staged file before writing a commit.
+        std::vector<std::pair<std::string, std::string>> stagedFiles;
+        
+        for(const std::string& entry : entries){
+            const std::string safePath = PathTests_.safeRelativeFile(entry);
+
+            if(safePath != entry){
+                throw std::runtime_error("invalid path in index: " + entry);
+            }
+
+            const auto contents = FileTests_.readBytes(PathTests_.stageFile(safePath));
+
+            if(!contents){
+                throw std::runtime_error("staged file is missing: " + safePath);
+            }
+            stagedFiles.emplace_back(safePath, *contents);
+        }
+
+        // Prepare the commit in a temporary directory first.
+        const std::filesystem::path temporaryDir =
+            PathTests_.metadataRoot() / "commits" / (id + ".tmp");
+
+        if (std::filesystem::exists(temporaryDir)) {
+            throw std::runtime_error(
+                "temporary commit directory already exists: " + temporaryDir.string());
+        }
+
+        // Save the original control files before changing them.
+        const auto originalHead = FileTests_.readBytes(PathTests_.headFile());
+        const auto originalIndex = FileTests_.readBytes(PathTests_.indexFile());
+
+        // NEXT_ID may be absent in a repository created before M4.
+        const auto originalNextId = FileTests_.readBytes(PathTests_.nextIdFile());
+        if (!originalHead || !originalIndex) {
+            throw std::runtime_error("damaged repository: cannot read HEAD or index");
+        }
+        const std::filesystem::path stageDir = PathTests_.metadataRoot() / "stage";
+        const std::filesystem::path stageBackup = PathTests_.metadataRoot() / "stage-backup";
+        
+        if (std::filesystem::exists(stageBackup)) {
+            throw std::runtime_error("stage backup already exists");
+        }
+
+        bool commitPublished = false;
+        bool stageMoved = false;
+        bool controlFilesChanged = false;
+
+        try {
+            const std::filesystem::path filesDir = temporaryDir / "files";
+            FileTests_.addDirectories(filesDir);
+
+            for (const auto& stagedFile : stagedFiles) {
+                const std::filesystem::path destination = filesDir / stagedFile.first;
+
+                FileTests_.addDirectories(destination.parent_path());
+                FileTests_.writeBytes(destination, stagedFile.second);
+            }
+            
+            FileTests_.writeBytes(temporaryDir / "index.txt",*originalIndex);
+            
+            // stores the time as seconds 
+            const std::string time = currentTimestamp();
+
+            const std::string metadata = parent.value_or("") + "\n" + time + "\n" + message;
+            FileTests_.writeBytes(temporaryDir / "metadata.txt", metadata);
+
+            // Move the prepared commit into its final location.
+            std::filesystem::rename(temporaryDir, commitDir);
+            commitPublished = true;
+
+            // Keep the staged files available for rollback.
+            std::filesystem::rename(stageDir, stageBackup);
+            stageMoved = true;
+            FileTests_.addDirectories(stageDir);
+
+            controlFilesChanged = true;
+            FileTests_.writeBytes(PathTests_.indexFile(), "");
+            advanceCommitId();
+            FileTests_.writeBytes(PathTests_.headFile(), id + "\n");
+
+            if (afterHeadWrite){
+                afterHeadWrite();
+            }
+
+        }catch (...) {
+            const std::exception_ptr originalError = std::current_exception();
+            bool recoveryFailed = false;
+            std::error_code error;
+            
+            if (controlFilesChanged) {
+                try {
+                    FileTests_.writeBytes(PathTests_.headFile(), *originalHead);
+                } catch (...) {
+                    recoveryFailed = true;
+                }
+
+                try {
+                    FileTests_.writeBytes(PathTests_.indexFile(), *originalIndex);
+                } catch (...) {
+                    recoveryFailed = true;
+                }
+                
+                try {
+                    if (originalNextId) {
+                        FileTests_.writeBytes(PathTests_.nextIdFile(), *originalNextId);
+                    } else {
+                        error.clear();
+                        std::filesystem::remove(PathTests_.nextIdFile(), error);
+                        
+                        if (error) {
+                            recoveryFailed = true;
+                        }
+                    }
+                } catch (...) {
+                    recoveryFailed = true;
+                }
+            }
+            
+            if (stageMoved) {
+                error.clear();
+                std::filesystem::remove_all(stageDir, error);
+                if (error) {
+                    recoveryFailed = true;
+                } else {
+                    std::filesystem::rename(stageBackup, stageDir, error);
+                    if (error) recoveryFailed = true;
+                }
+            }
+
+            error.clear();
+            std::filesystem::remove_all(temporaryDir, error);
+            if (error) recoveryFailed = true;
+
+            if (commitPublished && !recoveryFailed) {
+                error.clear();
+                std::filesystem::remove_all(commitDir, error);
+                if (error) recoveryFailed = true;
+            }
+
+            if (recoveryFailed) {
+                throw std::runtime_error("commit failed and repository recovery failed; \nmanual recovery may be required");
+            }
+            std::rethrow_exception(originalError);
+        }
+        std::error_code cleanupError;
+        std::filesystem::remove_all(stageBackup, cleanupError);
+
+        if (cleanupError) {
+            std::cerr << "Warning: commit " 
+            << id 
+            << " succeeded, but the stage backup could not be removed: " 
+            << cleanupError.message() 
+            << "\nA future commit will be blocked until the backup at " 
+            << stageBackup.string() 
+            << " is reviewed and removed.\n";
+        }
+    }
 }

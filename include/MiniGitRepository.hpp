@@ -1,8 +1,10 @@
 #pragma once
 #include <filesystem>
 #include <optional>
+#include <functional>
 #include <string>
 #include <ostream>
+
 
 #include "FileSystem.hpp"
 #include "IndexTable.hpp"
@@ -29,9 +31,8 @@ public:
     void advanceCommitId() const;
     void writeCommitMetadata(const std::string& id, const CommitMetadata& metadata) const;
     CommitMetadata readCommit(const std::string& id) const;  
-
     void log(std::ostream& out) const;
-
+    void commit(const std::string& message, const std::function<void()>& afterHeadWrite = {});
 private:
     RepositoryPaths PathTests_;
     FileSystem FileTests_;
